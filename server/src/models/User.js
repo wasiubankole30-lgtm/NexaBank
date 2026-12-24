@@ -26,9 +26,10 @@ const userSchema = new mongoose.Schema(
     },
     password: {
       type: String,
-      required: [true, "Password is required"],
+      required: [function () { return !this.googleId; }, "Password is required"],
       select: false,
     },
+    googleId: { type: String, unique: true, sparse: true },
     role: {
       type: String,
       enum: ["user", "admin"],
@@ -44,6 +45,7 @@ const userSchema = new mongoose.Schema(
     toJSON: {
       transform: (doc, ret) => {
         delete ret.password;
+        delete ret.googleId;
         delete ret.__v;
         return ret;
       },

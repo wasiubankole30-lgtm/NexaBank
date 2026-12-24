@@ -52,4 +52,9 @@ const getMe = async (req, res) => {
   });
 };
 
-module.exports = { register, login, getMe };
+const googleLogin = async (req, res) => {
+  const { user, account } = await authService.googleLogin(req.body.credential);
+  res.status(200).json({ success: true, token: generateToken(user._id), user, account: toAccountSummary(account) });
+};
+
+module.exports = { register, login, getMe, googleLogin };

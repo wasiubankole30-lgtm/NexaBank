@@ -1,4 +1,5 @@
 const bcrypt = require("bcryptjs");
+const { OAuth2Client } = require("google-auth-library");
 const mongoose = require("mongoose");
 const User = require("../models/User");
 const Account = require("../models/Account");
@@ -13,8 +14,8 @@ const MAX_ATTEMPTS = 5;
 // A throwaway hash, used so login takes the same time whether or not the email exists
 const DUMMY_HASH = bcrypt.hashSync("dummy-password-for-timing", SALT_ROUNDS);
 
-const registerUser = async ({ firstName, lastName, email, password }) => {
-  const hashedPassword = await bcrypt.hash(password, SALT_ROUNDS);
+const registerUser = async ({ firstName, lastName, email, password, googleId }) => {
+  const hashedPassword = password ? await bcrypt.hash(password, SALT_ROUNDS) : undefined;
 
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
     const session = await mongoose.startSession();
@@ -24,7 +25,7 @@ const registerUser = async ({ firstName, lastName, email, password }) => {
 
       await session.withTransaction(async () => {
         const [user] = await User.create(
-          [{ firstName, lastName, email, password: hashedPassword }],
+          [{ firstName, lastName, email, password: hashedPassword, googleId }],
           { session }
 
 
@@ -78,9 +79,9 @@ const loginUser = async ({ email, password }) => {
   const user = await User.findOne({ email: email.toLowerCase() }).select("+password");
 
   // Always run bcrypt, even for unknown emails, so timing doesn't reveal which emails exist
-  const passwordMatches = await bcrypt.compare(password, user ? user.password : DUMMY_HASH);
+  const passwordMatches = await bcrypt.compare(password, user?.password || DUMMY_HASH);
 
-  if (!user || !passwordMatches) {
+  if (!user?.password || !passwordMatches) {
     throw new ApiError(401, "Invalid email or password");
   }
 
@@ -95,4 +96,35 @@ const loginUser = async ({ email, password }) => {
 
 const getAccountByUser = (userId) => Account.findOne({ user: userId });
 
-module.exports = { registerUser, loginUser, getAccountByUser };
+const googleLogin = async (credential) => {
+  let payload;
+  try {
+    const ticket = await new OAuth2Client().verifyIdToken({ idToken: credential, audience: process.env.GOOGLE_CLIENT_ID });
+    payload = ticket.getPayload();
+  } catch {
+    throw new ApiError(401, "Google sign-in failed");
+  }
+  if (!payload.email_verified) throw new ApiError(401, "Google email is not verified");
+
+  let user = await User.findOne({ googleId: payload.sub });
+  if (!user) {
+    const email = payload.email.toLowerCase();
+    if (await User.exists({ email })) {
+      throw new ApiError(409, "This email already has an account. Log in with your password.");
+    }
+    const clean = (value, fallback) => {
+      const text = (value || "").trim().slice(0, 50);
+      return text.length >= 2 ? text : fallback;
+    };
+    ({ user } = await registerUser({
+      firstName: clean(payload.given_name, "Google"),
+      lastName: clean(payload.family_name, "User"),
+      email,
+      googleId: payload.sub,
+    }));
+  }
+  if (!user.isActive) throw new ApiError(403, "Your account has been deactivated. Please contact support.");
+  return { user, account: await Account.findOne({ user: user._id }) };
+};
+
+module.exports = { registerUser, loginUser, getAccountByUser, googleLogin };
