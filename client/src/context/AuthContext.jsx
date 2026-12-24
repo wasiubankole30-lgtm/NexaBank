@@ -37,11 +37,12 @@ export function AuthProvider({ children }) {
     return data.user;
   };
 
+  const googleLogin = async (credential) => startSession((await api.post("/auth/google", { credential })).data);
   const login = async (form) => startSession((await api.post("/auth/login", form)).data);
   const register = async (form) => startSession((await api.post("/auth/register", form)).data);
 
   return (
-    <AuthContext.Provider value={{ user, account, loading, login, register, logout, refresh }}>
+    <AuthContext.Provider value={{ user, account, loading, googleLogin, login, register, logout, refresh }}>
       {children}
     </AuthContext.Provider>
   );

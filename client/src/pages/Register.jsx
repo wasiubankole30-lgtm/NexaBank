@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { getErrorMessage } from "../api/axios";
 import PasswordInput from "../components/PasswordInput";
+import GoogleButton from "../components/GoogleButton";
 import AuthLayout from "../components/AuthLayout";
 
 const fields = [
@@ -46,6 +47,7 @@ export default function Register() {
           {busy ? "Creating..." : "Create account"}
         </button>
       </form>
+      <GoogleButton text="signup_with" />
       <p className="text-center muted mt-3">Have an account? <Link to="/login">Log in</Link></p>
     </AuthLayout>
   );

@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { getErrorMessage } from "../api/axios";
 import PasswordInput from "../components/PasswordInput";
+import GoogleButton from "../components/GoogleButton";
 import AuthLayout from "../components/AuthLayout";
 
 export default function Login() {
@@ -38,6 +39,7 @@ export default function Login() {
           {busy ? "Logging in..." : "Log in"}
         </button>
       </form>
+      <GoogleButton text="signin_with" />
       <p className="text-center muted mt-3">New here? <Link to="/register">Open an account</Link></p>
     </AuthLayout>
   );
